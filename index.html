@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Splat Blaster AR</title>
+<style>
+:root{--cyan:#00f2ff;--pink:#ff3399;--safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.screen{position:fixed;inset:0;display:none}
+.screen.on{display:flex}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+
+/* Menu */
+#menu{flex-direction:column;align-items:center;overflow-y:auto;padding:calc(var(--safe-t) + 26px) 18px calc(var(--safe-b) + 30px);gap:16px;background:radial-gradient(circle at 50% 0%,#1a0a2e 0%,#000 60%)}
+.logo{text-align:center;margin-bottom:4px}
+.logo h1{margin:0;font-size:42px;line-height:1;font-weight:900;color:var(--cyan);text-shadow:0 0 18px var(--cyan)}
+.logo p{margin:8px 0 0;font:800 16px ui-monospace,Menlo,monospace;color:var(--pink);text-shadow:0 0 10px var(--pink)}
+.card{width:100%;max-width:420px;background:rgba(255,255,255,.07);border-radius:18px;padding:16px}
+.label{font:700 12px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.6);margin-bottom:10px}
+.hint{font-size:13px;color:rgba(255,255,255,.6);margin-top:10px;line-height:1.4}
+.colors{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.sw{aspect-ratio:1;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
+.sw.sel{border:4px solid var(--cyan);box-shadow:0 0 14px var(--cyan)}
+input{width:100%;font:800 28px ui-monospace,Menlo,monospace;text-align:center;color:var(--cyan);background:transparent;border:2px solid var(--cyan);border-radius:12px;padding:10px;outline:none;-webkit-user-select:text;user-select:text}
+#nameIn{font-size:20px}
+.btn{width:100%;max-width:420px;padding:17px;border-radius:16px;font-weight:900;font-size:20px;color:#000}
+.btn.c{background:var(--cyan);box-shadow:0 0 18px var(--cyan)}
+.btn.p{background:var(--pink);box-shadow:0 0 18px var(--pink);color:#fff}
+.btn:active{transform:scale(.97)}
+#status{min-height:20px;color:#ffe14d;font-weight:700;text-align:center;max-width:420px}
+.safety{font-size:12px;color:rgba(255,255,255,.45);text-align:center;max-width:420px}
+
+/* Game */
+#game{background:#000}
+#cam,#fx{position:absolute;inset:0;width:100%;height:100%}
+#cam{object-fit:cover}
+#flash{position:absolute;inset:0;background:#f00;opacity:0;transition:opacity .25s;pointer-events:none}
+#hud{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;padding:calc(var(--safe-t) + 10px) 14px calc(var(--safe-b) + 14px);pointer-events:none}
+#hud button{pointer-events:auto}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.exit{width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.55);font-size:22px;font-weight:900}
+#scores{background:rgba(0,0,0,.55);border-radius:12px;padding:8px 10px;font:700 14px ui-monospace,Menlo,monospace;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+#scores div{display:flex;gap:6px;align-items:center}
+#scores i{width:12px;height:12px;border-radius:50%;border:1px solid #fff;display:inline-block}
+#scores b{color:var(--cyan)}
+.hp{height:14px;border-radius:7px;background:rgba(255,255,255,.2);overflow:hidden}
+#hpFill{height:100%;width:100%;background:#2ecc40;transition:width .2s,background .2s}
+#event{align-self:center;background:rgba(0,0,0,.55);border-radius:20px;padding:5px 12px;font:700 14px ui-monospace,Menlo,monospace;text-align:center}
+#banner{align-self:center;background:rgba(0,0,0,.7);border:2px solid var(--cyan);border-radius:14px;padding:10px 14px;font-weight:800;text-align:center;display:none}
+.spacer{flex:1}
+.bottom{display:flex;justify-content:space-between;align-items:flex-end}
+.ammoBox{background:rgba(0,0,0,.55);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:10px}
+#ammo{font:900 18px ui-monospace,Menlo,monospace}
+.reload{background:#fff;color:#000;border-radius:20px;padding:10px 18px;font-weight:800}
+#shoot{width:130px;height:130px;border-radius:50%;font-size:26px;font-weight:900;text-shadow:0 0 4px #000;border:4px solid rgba(255,255,255,.7)}
+#shoot:active{transform:scale(.93)}
+#dead{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none}
+#dead h2{margin:0;font-size:52px;font-weight:900;color:var(--pink);text-shadow:0 0 16px var(--pink)}
+#dead p{margin:0;font:800 24px ui-monospace,Menlo,monospace}
+#loading{position:absolute;inset:0;background:#000;display:flex;align-items:center;justify-content:center;font:800 18px ui-monospace,Menlo,monospace;color:var(--cyan);text-align:center;padding:30px}
+
+/* Game over */
+#over{flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px}
+#overTitle{font-size:40px;font-weight:900;color:var(--cyan);text-shadow:0 0 16px var(--cyan);text-align:center}
+#overScores{width:100%;max-width:420px;background:rgba(255,255,255,.07);border-radius:16px;padding:14px;font:700 18px ui-monospace,Menlo,monospace;display:flex;flex-direction:column;gap:8px}
+#overScores div{display:flex;align-items:center;gap:10px}
+#overScores span{flex:1}
+#overScores i{width:16px;height:16px;border-radius:50%;display:inline-block}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="menu" class="screen on">
+  <div class="logo">
+    <h1>SPLAT<br>BLASTER</h1>
+    <p>AR PAINTBALL</p>
+  </div>
+
+  <div class="card">
+    <div class="label">YOUR NAME</div>
+    <input id="nameIn" maxlength="12" autocomplete="off" placeholder="Player">
+  </div>
+
+  <div class="card">
+    <div class="label">YOUR COLOR (SHIRT + PAINT)</div>
+    <div class="colors" id="colors"></div>
+    <div class="hint">Wear a plain shirt of this color. Your paint will be this color too. Each player needs a different color.</div>
+  </div>
+
+  <div class="card">
+    <div class="label">ROOM CODE</div>
+    <input id="codeIn" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="1234">
+    <div class="hint">Everyone in the same place opens this page and types the same 4 numbers. The first one creates the room, the others join.</div>
+  </div>
+
+  <div id="status"></div>
+  <button class="btn c" id="onlineBtn">PLAY ONLINE</button>
+  <button class="btn p" id="practiceBtn">PRACTICE</button>
+  <div class="safety">Play in an open area and watch where you walk. Aim at the chest: the crosshair turns red when a player is locked.</div>
+</section>
+
+<section id="game" class="screen">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="fx"></canvas>
+  <div id="flash"></div>
+  <div id="dead"><h2>SPLATTED!</h2><p id="deadTime">Back in 5</p></div>
+  <div id="hud">
+    <div class="row">
+      <button class="exit" id="exitBtn" aria-label="Leave">✕</button>
+      <div id="scores"></div>
+    </div>
+    <div class="hp"><div id="hpFill"></div></div>
+    <div id="event"></div>
+    <div id="banner"></div>
+    <div class="spacer"></div>
+    <div class="bottom">
+      <div class="ammoBox">
+        <div id="ammo">PAINT 10/10</div>
+        <button class="reload" id="reloadBtn">RELOAD</button>
+      </div>
+      <button id="shoot">SHOOT</button>
+    </div>
+  </div>
+  <div id="loading">Loading...</div>
+</section>
+
+<section id="over" class="screen">
+  <div id="overTitle"></div>
+  <div id="overScores"></div>
+  <button class="btn p" id="backBtn">BACK TO MENU</button>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="module">
+import { FilesetResolver, ObjectDetector } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+// ---------- Config ----------
+const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite";
+const ROOM_PREFIX = "splatblaster-v1-room-";
+const MAX_HP = 100, MAX_AMMO = 10, DAMAGE = 25, KILLS_TO_WIN = 5, RESPAWN_TIME = 5;
+
+const COLORS = {
+  red: [217, 38, 38], orange: [242, 128, 26], yellow: [242, 217, 51], green: [38, 166, 64],
+  blue: [38, 89, 217], purple: [128, 51, 166], black: [30, 30, 30], white: [242, 242, 242]
+};
+const HUES = { red: 0, orange: 28, yellow: 55, green: 130, blue: 220, purple: 280 };
+
+const $ = id => document.getElementById(id);
+const video = $("cam"), canvas = $("fx"), ctx = canvas.getContext("2d");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const rgb = (c, a = 1) => `rgba(${COLORS[c] || [255, 51, 153]},${a})`;
+
+// ---------- State ----------
+const S = {
+  myColor: "red", myName: "Player", myId: "me", practice: false, playing: false,
+  hp: MAX_HP, ammo: MAX_AMMO, reloading: false, dead: false, respawnLeft: 0,
+  locked: false, lastRGB: null, lastShot: 0, dummyHP: MAX_HP,
+  players: {},        // id -> { name, color, score, dead }
+  tracks: [],         // people seen by the camera, with paint marks
+  screenSplats: [],   // paint on my own screen when I get hit
+  ball: null, hitMarkerUntil: 0, finished: false
+};
+
+// ---------- Saved settings ----------
+try {
+  S.myColor = localStorage.getItem("sb_color") || "red";
+  S.myName = localStorage.getItem("sb_name") || "Player" + Math.floor(Math.random() * 90 + 10);
+  $("codeIn").value = localStorage.getItem("sb_code") || "";
+} catch { S.myName = "Player" + Math.floor(Math.random() * 90 + 10); }
+$("nameIn").value = S.myName;
+
+function save() {
+  try {
+    localStorage.setItem("sb_color", S.myColor);
+    localStorage.setItem("sb_name", S.myName);
+    localStorage.setItem("sb_code", $("codeIn").value);
+  } catch {}
+}
+
+// ---------- Menu ----------
+function renderColors() {
+  $("colors").innerHTML = Object.keys(COLORS).map(c =>
+    `<button class="sw${c === S.myColor ? " sel" : ""}" data-c="${c}" style="background:${rgb(c)}" aria-label="${c}"></button>`
+  ).join("");
+}
+renderColors();
+$("colors").addEventListener("click", e => {
+  const c = e.target.dataset.c;
+  if (c) { S.myColor = c; renderColors(); save(); }
+});
+$("codeIn").addEventListener("input", e => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4); save(); });
+$("nameIn").addEventListener("input", e => { S.myName = e.target.value.trim() || "Player"; save(); });
+
+function show(id) {
+  for (const s of document.querySelectorAll(".screen")) s.classList.toggle("on", s.id === id);
+}
+function setStatus(t) { $("status").textContent = t; }
+
+// ---------- Sound ----------
+let actx = null;
+function sfx(type) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    if (type === "shoot") {
+      o.type = "square"; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.12);
+      g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    } else if (type === "splat") {
+      o.type = "sawtooth"; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.2);
+      g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    } else {
+      o.type = "sine"; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(1320, t + 0.15);
+      g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    }
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.32);
+  } catch {}
+}
+
+// ---------- Camera + AI ----------
+let detector = null;
+
+let cameraError = "";
+async function startCamera() {
+  if (video.srcObject) return true;
+  cameraError = "";
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    cameraError = "NO_ACCESS";
+    return false;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+    return true;
+  } catch (e) {
+    cameraError = (e && e.name) || "Error";
+    return false;
+  }
+}
+
+function cameraHelp() {
+  if (cameraError === "NO_ACCESS" || cameraError === "SecurityError") {
+    return "This page can't use the camera here. Open the GitHub Pages link (https://...github.io/...) directly in Safari, not inside the Claude app or another app.";
+  }
+  if (cameraError === "NotAllowedError") {
+    return "Camera permission denied. In Safari tap \"aA\" (left of the address bar) > Website Settings > Camera > Allow, then reload the page.";
+  }
+  if (cameraError === "NotFoundError" || cameraError === "OverconstrainedError") {
+    return "No camera found on this device.";
+  }
+  if (cameraError === "NotReadableError") {
+    return "The camera is being used by another app. Close it and try again.";
+  }
+  return "Camera error (" + cameraError + "). Reload the page and try again.";
+}
+
+function stopCamera() {
+  const s = video.srcObject;
+  if (s) s.getTracks().forEach(t => t.stop());
+  video.srcObject = null;
+}
+
+async function loadDetector() {
+  if (detector) return;
+  const files = await FilesetResolver.forVisionTasks(WASM_URL);
+  const opts = delegate => ({
+    baseOptions: { modelAssetPath: MODEL_URL, delegate },
+    runningMode: "VIDEO", scoreThreshold: 0.35, maxResults: 5, categoryAllowlist: ["person"]
+  });
+  try { detector = await ObjectDetector.createFromOptions(files, opts("GPU")); }
+  catch { detector = await ObjectDetector.createFromOptions(files, opts("CPU")); }
+}
+
+// Average color in the middle of the camera image (where the crosshair is)
+const sampler = document.createElement("canvas");
+sampler.width = sampler.height = 16;
+const sctx = sampler.getContext("2d", { willReadFrequently: true });
+function sampleCenter() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw) return null;
+  const size = Math.min(vw, vh) * 0.1;
+  sctx.drawImage(video, vw / 2 - size / 2, vh / 2 - size / 2, size, size, 0, 0, 16, 16);
+  const d = sctx.getImageData(0, 0, 16, 16).data;
+  let r = 0, g = 0, b = 0;
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+  const n = d.length / 4;
+  return [r / n / 255, g / n / 255, b / n / 255];
+}
+
+// Lower = better match between a camera color and a shirt color
+function matchScore(colorName, [r, g, b]) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const sat = max > 0 ? (max - min) / max : 0;
+  const colorful = sat > 0.28 && max > 0.15;
+  if (colorName in HUES) {
+    if (!colorful) return 2;
+    let h;
+    if (max === r) h = 60 * ((g - b) / (max - min));
+    else if (max === g) h = 60 * ((b - r) / (max - min) + 2);
+    else h = 60 * ((r - g) / (max - min) + 4);
+    if (h < 0) h += 360;
+    const diff = Math.abs(h - HUES[colorName]);
+    return Math.min(diff, 360 - diff) / 180;
+  }
+  const ref = colorName === "black" ? 0.1 : 0.9;
+  return (colorful ? 1 : 0) + Math.abs(max - ref);
+}
+
+// ---------- Person tracking (paint sticks to each person) ----------
+function updateTracks(boxes, now) {
+  const unused = boxes.slice();
+  for (const t of S.tracks) {
+    let best = -1, bestD = Infinity;
+    unused.forEach((b, i) => {
+      const d = Math.hypot((b.x + b.w / 2) - (t.b.x + t.b.w / 2), (b.y + b.h / 2) - (t.b.y + t.b.h / 2));
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    if (best >= 0 && bestD < 0.25) {
+      t.b = unused[best];
+      t.lastSeen = now;
+      unused.splice(best, 1);
+    }
+  }
+  S.tracks = S.tracks.filter(t => now - t.lastSeen < 2000);
+  for (const b of unused) S.tracks.push({ b, d: { ...b }, lastSeen: now, playerId: null, marks: [] });
+}
+
+function markPersonInCrosshair(playerId) {
+  const now = performance.now();
+  const t = S.tracks.find(t => now - t.lastSeen < 400 && 0.5 > t.b.x && 0.5 < t.b.x + t.b.w && 0.5 > t.b.y && 0.5 < t.b.y + t.b.h);
+  if (!t) return;
+  t.playerId = playerId;
+  t.marks.push({
+    u: (0.5 - t.b.x) / t.b.w + (Math.random() - 0.5) * 0.16,
+    v: (0.5 - t.b.y) / t.b.h + (Math.random() - 0.5) * 0.1,
+    size: 0.28 + Math.random() * 0.14,
+    color: S.myColor,
+    seed: Math.floor(Math.random() * 1e9),
+    rot: Math.random() * Math.PI * 2
+  });
+  if (t.marks.length > 12) t.marks.shift();
+}
+
+function clearMarks(playerId) {
+  for (const t of S.tracks) if (t.playerId === playerId) t.marks = [];
+}
+
+// ---------- Drawing ----------
+let W = 0, H = 0;
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener("resize", resize);
+resize();
+
+// Video (object-fit: cover) to screen mapping
+function view() {
+  const vw = video.videoWidth || 720, vh = video.videoHeight || 1280;
+  const scale = Math.max(W / vw, H / vh);
+  return { scale, ox: (W - vw * scale) / 2, oy: (H - vh * scale) / 2, vw, vh };
+}
+
+function splat(x, y, r, color, seed, rot = 0, alpha = 0.92) {
+  let s = (seed >>> 0) || 1;
+  const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  const n = 14, pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, rr = r * (0.6 + rnd() * 0.4);
+    pts.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+  }
+  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  ctx.beginPath();
+  let m = mid(pts[n - 1], pts[0]);
+  ctx.moveTo(m[0], m[1]);
+  for (let i = 0; i < n; i++) {
+    m = mid(pts[i], pts[(i + 1) % n]);
+    ctx.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]);
+  }
+  ctx.closePath();
+  for (let i = 0; i < 6; i++) {
+    const a = rnd() * Math.PI * 2, d = r * (1.05 + rnd() * 0.35), dr = r * (0.07 + rnd() * 0.1);
+    ctx.moveTo(Math.cos(a) * d + dr, Math.sin(a) * d);
+    ctx.arc(Math.cos(a) * d, Math.sin(a) * d, dr, 0, Math.PI * 2);
+  }
+  ctx.fillStyle = rgb(color, alpha);
+  ctx.fill();
+  // Shine
+  ctx.beginPath();
+  ctx.arc(-r * 0.25, -r * 0.25, r * 0.16, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(255,255,255,${0.35 * alpha})`;
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCrosshair(now) {
+  const cx = W / 2, cy = H / 2, col = S.locked ? "#ff2a2a" : "#ffffff";
+  ctx.save();
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3;
+  ctx.shadowColor = col; ctx.shadowBlur = S.locked ? 14 : 5;
+  const r = S.locked ? 38 : 35;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * (r + 6), cy + Math.sin(a) * (r + 6));
+    ctx.lineTo(cx + Math.cos(a) * (r + 22), cy + Math.sin(a) * (r + 22));
+    ctx.stroke();
+  }
+  if (now < S.hitMarkerUntil) {
+    ctx.strokeStyle = "#ffe14d"; ctx.shadowColor = "#ffe14d"; ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(cx - 18, cy - 18); ctx.lineTo(cx + 18, cy + 18);
+    ctx.moveTo(cx + 18, cy - 18); ctx.lineTo(cx - 18, cy + 18);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function draw(now) {
+  ctx.clearRect(0, 0, W, H);
+  const v = view();
+
+  // Paint stuck on people
+  for (const t of S.tracks) {
+    for (const k of ["x", "y", "w", "h"]) t.d[k] += (t.b[k] - t.d[k]) * 0.35;
+    if (now - t.lastSeen > 400 || !t.marks.length) continue;
+    const rx = v.ox + t.d.x * v.vw * v.scale, ry = v.oy + t.d.y * v.vh * v.scale;
+    const rw = t.d.w * v.vw * v.scale, rh = t.d.h * v.vh * v.scale;
+    for (const m of t.marks) splat(rx + m.u * rw, ry + m.v * rh, m.size * rw / 2, m.color, m.seed, m.rot);
+  }
+
+  // Flying paintball
+  if (S.ball) {
+    const p = Math.min(1, (now - S.ball.t0) / 150);
+    const x = W * 0.8 + (W / 2 - W * 0.8) * p, y = H + 20 + (H / 2 - H - 20) * p;
+    ctx.beginPath();
+    ctx.arc(x, y, 22 - 16 * p, 0, Math.PI * 2);
+    ctx.fillStyle = rgb(S.myColor);
+    ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.stroke();
+    if (p >= 1) S.ball = null;
+  }
+
+  drawCrosshair(now);
+
+  // Paint on my own screen
+  S.screenSplats = S.screenSplats.filter(s => now - s.t0 < 3000);
+  for (const s of S.screenSplats) {
+    const age = now - s.t0;
+    const a = age < 2200 ? 0.88 : 0.88 * (1 - (age - 2200) / 800);
+    splat(s.x * W, s.y * H, s.r, s.color, s.seed, s.rot, a);
+  }
+}
+
+// ---------- Main loop ----------
+let looping = false, lastDetect = 0;
+function loop(now) {
+  if (!S.playing) { looping = false; return; }
+  requestAnimationFrame(loop);
+  if (detector && video.readyState >= 2 && now - lastDetect > 90) {
+    lastDetect = now;
+    try {
+      const res = detector.detectForVideo(video, now);
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const boxes = res.detections.map(d => ({
+        x: d.boundingBox.originX / vw, y: d.boundingBox.originY / vh,
+        w: d.boundingBox.width / vw, h: d.boundingBox.height / vh
+      }));
+      updateTracks(boxes, now);
+      S.locked = boxes.some(b => {
+        const inset = b.w * 0.15;
+        return 0.5 > b.x + inset && 0.5 < b.x + b.w - inset && 0.5 > b.y && 0.5 < b.y + b.h;
+      });
+      S.lastRGB = S.locked ? sampleCenter() : null;
+    } catch {}
+  }
+  draw(now);
+}
+function startLoop() {
+  if (looping) return;
+  looping = true;
+  requestAnimationFrame(loop);
+}
+
+// ---------- HUD ----------
+function name(id) { return S.players[id]?.name || (id === "dummy" ? "Target" : "Player"); }
+
+function renderHUD() {
+  const hpPct = Math.max(0, S.hp) / MAX_HP * 100;
+  $("hpFill").style.width = hpPct + "%";
+  $("hpFill").style.background = S.hp > 60 ? "#2ecc40" : S.hp > 30 ? "#ffdc00" : "#ff4136";
+  $("ammo").textContent = S.reloading ? "RELOADING..." : `PAINT ${S.ammo}/${MAX_AMMO}`;
+  $("ammo").style.color = S.reloading ? "#ffe14d" : "#fff";
+  $("shoot").style.background = rgb(S.myColor);
+  $("shoot").style.boxShadow = `0 0 22px ${rgb(S.myColor)}`;
+
+  const rows = Object.entries(S.players).sort((a, b) => b[1].score - a[1].score);
+  $("scores").innerHTML = rows.map(([id, p]) =>
+    `<div><i style="background:${rgb(p.color)}"></i>${esc(id === S.myId ? "You" : p.name)} <b>${p.score}</b></div>`
+  ).join("") + (S.practice ? `<div style="color:#ffe14d">TARGET HP ${S.dummyHP}</div>` : "");
+
+  const others = Object.keys(S.players).filter(id => id !== S.myId).length;
+  const banner = $("banner");
+  if (!S.practice && others === 0) {
+    banner.style.display = "block";
+    banner.textContent = `Room ${$("codeIn").value}: waiting for friends to join...`;
+  } else banner.style.display = "none";
+
+  $("dead").style.display = S.dead ? "flex" : "none";
+  $("deadTime").textContent = `Back in ${S.respawnLeft}`;
+}
+
+function setEvent(t) { $("event").textContent = t; }
+
+// ---------- Game flow ----------
+async function enterGame() {
+  show("game");
+  $("loading").style.display = "flex";
+  $("loading").textContent = "Starting camera...";
+  const ok = await startCamera();
+  if (!ok) {
+    leave();
+    setStatus(cameraHelp());
+    return false;
+  }
+  try {
+    $("loading").textContent = "Loading the aim AI (first time can take ~10 s)...";
+    await loadDetector();
+  } catch (e) {
+    leave();
+    setStatus("Could not load the AI. Check your internet and try again.");
+    return false;
+  }
+  $("loading").style.display = "none";
+  S.hp = MAX_HP; S.ammo = MAX_AMMO; S.reloading = false; S.dead = false; S.finished = false;
+  S.tracks = []; S.screenSplats = []; S.dummyHP = MAX_HP;
+  S.playing = true;
+  setEvent(`First to ${KILLS_TO_WIN} splats wins!`);
+  renderHUD();
+  startLoop();
+  return true;
+}
+
+$("practiceBtn").addEventListener("click", async () => {
+  sfx("ding");
+  setStatus("");
+  S.practice = true;
+  S.myId = "me";
+  S.players = { me: { name: S.myName, color: S.myColor, score: 0, dead: false } };
+  await enterGame();
+});
+
+$("onlineBtn").addEventListener("click", async () => {
+  sfx("ding");
+  const code = $("codeIn").value;
+  if (!/^\d{4}$/.test(code)) { setStatus("Type a 4-digit room code (the same for everyone)."); return; }
+  if (!window.Peer) { setStatus("Online library did not load. Check your internet."); return; }
+  setStatus("Connecting to room " + code + "...");
+  S.practice = false;
+  try {
+    await joinRoom(code);
+  } catch (e) {
+    destroyNet();
+    setStatus("Could not connect: " + (e && e.type ? e.type : e) + ". Try again.");
+    return;
+  }
+  S.players = { [S.myId]: { name: S.myName, color: S.myColor, score: 0, dead: false } };
+  setStatus("");
+  const ok = await enterGame();
+  if (ok) broadcast({ t: "hello", name: S.myName, color: S.myColor, score: 0 });
+});
+
+$("exitBtn").addEventListener("click", leave);
+$("backBtn").addEventListener("click", leave);
+$("reloadBtn").addEventListener("click", reload);
+$("shoot").addEventListener("pointerdown", e => { e.preventDefault(); shoot(); });
+
+function leave() {
+  S.playing = false;
+  stopCamera();
+  destroyNet();
+  clearInterval(respawnTimer);
+  show("menu");
+}
+
+function shoot() {
+  if (!S.playing || S.dead || S.reloading || S.finished) return;
+  const now = performance.now();
+  if (now - S.lastShot < 250) return;
+  if (S.ammo <= 0) { reload(); return; }
+  S.lastShot = now;
+  S.ammo--;
+  S.ball = { t0: now };
+  sfx("shoot");
+
+  if (S.locked) {
+    const target = pickTarget();
+    if (target) {
+      setTimeout(() => {
+        S.hitMarkerUntil = performance.now() + 250;
+        markPersonInCrosshair(target);
+        sfx("splat");
+      }, 150);
+      if (S.practice) hitDummy();
+      else broadcast({ t: "hit", target, dmg: DAMAGE });
+    }
+  }
+  if (S.ammo === 0) reload();
+  renderHUD();
+}
+
+function reload() {
+  if (S.reloading || S.ammo >= MAX_AMMO || S.dead) return;
+  S.reloading = true;
+  renderHUD();
+  setTimeout(() => { S.ammo = MAX_AMMO; S.reloading = false; renderHUD(); }, 1500);
+}
+
+function pickTarget() {
+  if (S.practice) return "dummy";
+  const candidates = Object.keys(S.players).filter(id => id !== S.myId && !S.players[id].dead);
+  if (candidates.length <= 1) return candidates[0] || null;
+  if (!S.lastRGB) return null;
+  let best = null, bestScore = Infinity;
+  for (const id of candidates) {
+    const sc = matchScore(S.players[id].color, S.lastRGB);
+    if (sc < bestScore) { bestScore = sc; best = id; }
+  }
+  return best;
+}
+
+function hitDummy() {
+  S.dummyHP -= DAMAGE;
+  if (S.dummyHP <= 0) {
+    S.dummyHP = MAX_HP;
+    addTag(S.myId, "dummy");
+    setTimeout(() => clearMarks("dummy"), 2000);
+  }
+}
+
+function takeDamage(dmg, attacker) {
+  if (S.dead || !S.playing || S.finished) return;
+  S.hp = Math.max(0, S.hp - dmg);
+  sfx("splat");
+  S.screenSplats.push({
+    x: 0.15 + Math.random() * 0.7, y: 0.2 + Math.random() * 0.6,
+    r: 70 + Math.random() * 60, color: S.players[attacker]?.color || "red",
+    seed: Math.floor(Math.random() * 1e9), rot: Math.random() * Math.PI * 2, t0: performance.now()
+  });
+  $("flash").style.opacity = 0.35;
+  setTimeout(() => { $("flash").style.opacity = 0; }, 200);
+  if (S.hp === 0) die(attacker);
+  renderHUD();
+}
+
+let respawnTimer = null;
+function die(killer) {
+  S.dead = true;
+  if (S.players[S.myId]) S.players[S.myId].dead = true;
+  broadcast({ t: "died", killer });
+  addTag(killer, S.myId);
+  if (S.finished) return;
+  S.respawnLeft = RESPAWN_TIME;
+  renderHUD();
+  clearInterval(respawnTimer);
+  respawnTimer = setInterval(() => {
+    S.respawnLeft--;
+    if (S.respawnLeft <= 0) {
+      clearInterval(respawnTimer);
+      S.hp = MAX_HP; S.ammo = MAX_AMMO; S.reloading = false; S.dead = false;
+      S.screenSplats = [];
+      if (S.players[S.myId]) S.players[S.myId].dead = false;
+      broadcast({ t: "respawn" });
+    }
+    renderHUD();
+  }, 1000);
+}
+
+function addTag(killer, victim) {
+  if (S.players[killer]) S.players[killer].score++;
+  setEvent(`${killer === S.myId ? "You" : name(killer)} splatted ${victim === S.myId ? "you" : name(victim)}!`);
+  renderHUD();
+  if (S.players[killer] && S.players[killer].score >= KILLS_TO_WIN) finish(killer);
+}
+
+function finish(winner) {
+  if (S.finished) return;
+  S.finished = true;
+  clearInterval(respawnTimer);
+  S.dead = false;
+  setTimeout(() => {
+    S.playing = false;
+    stopCamera();
+    $("overTitle").textContent = winner === S.myId ? (S.practice ? "Training complete!" : "YOU WIN!") : `${name(winner)} wins!`;
+    const rows = Object.entries(S.players).sort((a, b) => b[1].score - a[1].score);
+    $("overScores").innerHTML = rows.map(([id, p]) =>
+      `<div><i style="background:${rgb(p.color)}"></i><span>${esc(id === S.myId ? "You" : p.name)}</span><b>${p.score}</b></div>`
+    ).join("");
+    sfx("ding");
+    show("over");
+  }, 800);
+}
+
+// ---------- Online (PeerJS, no server of our own) ----------
+let peer = null, conns = [], isHost = false;
+
+function joinRoom(code) {
+  const roomId = ROOM_PREFIX + code;
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const finishOk = () => { if (!done) { done = true; clearTimeout(timer); resolve(); } };
+    const finishErr = e => { if (!done) { done = true; clearTimeout(timer); reject(e); } };
+    const timer = setTimeout(() => finishErr("timeout"), 15000);
+
+    // Try to create the room
+    peer = new Peer(roomId);
+    peer.on("open", id => {
+      isHost = true;
+      S.myId = id;
+      peer.on("connection", c => setupConn(c));
+      finishOk();
+    });
+    peer.on("error", err => {
+      if (err.type === "unavailable-id" && !done) {
+        // Room already exists: join it
+        peer.destroy();
+        peer = new Peer();
+        peer.on("open", id => {
+          isHost = false;
+          S.myId = id;
+          const c = peer.connect(roomId, { reliable: true });
+          setupConn(c);
+          c.on("open", finishOk);
+        });
+        peer.on("error", e => { if (!done) finishErr(e); else netError(e); });
+      } else if (!done) finishErr(err);
+      else netError(err);
+    });
+  });
+}
+
+function netError(e) {
+  if (S.playing) setEvent("Connection problem: " + (e && e.type ? e.type : "unknown"));
+}
+
+function setupConn(c) {
+  c.on("open", () => {
+    if (!conns.includes(c)) conns.push(c);
+    if (isHost) {
+      // Tell the newcomer about everyone already in the room
+      for (const [id, p] of Object.entries(S.players)) {
+        c.send({ t: "hello", from: id, name: p.name, color: p.color, score: p.score, dead: p.dead });
+      }
+    } else {
+      c.send({ t: "hello", from: S.myId, name: S.myName, color: S.myColor, score: 0 });
+    }
+  });
+  c.on("data", msg => {
+    if (!msg || typeof msg !== "object") return;
+    if (isHost) {
+      if (msg.t === "hello" && msg.from === c.peer) c.playerId = c.peer;
+      // Relay to everyone else
+      for (const o of conns) if (o !== c && o.open) o.send(msg);
+    }
+    handle(msg);
+  });
+  c.on("close", () => {
+    conns = conns.filter(x => x !== c);
+    if (isHost) {
+      const id = c.playerId || c.peer;
+      playerLeft(id);
+      for (const o of conns) if (o.open) o.send({ t: "left", id });
+    } else if (S.playing && !S.finished) {
+      setEvent("The room creator left. Go back and start a new room.");
+    }
+  });
+  c.on("error", netError);
+}
+
+function broadcast(msg) {
+  msg.from = S.myId;
+  for (const c of conns) if (c.open) c.send(msg);
+}
+
+function handle(msg) {
+  const from = String(msg.from || "");
+  if (!from || from === S.myId) return;
+  switch (msg.t) {
+    case "hello": {
+      const existing = S.players[from];
+      S.players[from] = {
+        name: String(msg.name || "Player").slice(0, 12),
+        color: COLORS[msg.color] ? msg.color : "red",
+        score: existing ? existing.score : (Number(msg.score) || 0),
+        dead: !!msg.dead
+      };
+      if (!existing) setEvent(`${S.players[from].name} joined!`);
+      // Host answers a newcomer with its own info (covered by roster), clients greet newcomers
+      if (!existing && !isHost) broadcast({ t: "hello", name: S.myName, color: S.myColor, score: S.players[S.myId]?.score || 0, dead: S.dead });
+      renderHUD();
+      break;
+    }
+    case "hit":
+      if (msg.target === S.myId) takeDamage(Number(msg.dmg) || DAMAGE, from);
+      break;
+    case "died":
+      if (S.players[from]) S.players[from].dead = true;
+      if (msg.killer) addTag(String(msg.killer), from);
+      break;
+    case "respawn":
+      if (S.players[from]) S.players[from].dead = false;
+      clearMarks(from);
+      break;
+    case "left":
+      playerLeft(String(msg.id));
+      break;
+  }
+}
+
+function playerLeft(id) {
+  if (!S.players[id] || id === S.myId) return;
+  setEvent(`${name(id)} left`);
+  delete S.players[id];
+  renderHUD();
+}
+
+function destroyNet() {
+  for (const c of conns) { try { c.close(); } catch {} }
+  conns = [];
+  if (peer) { try { peer.destroy(); } catch {} }
+  peer = null;
+  isHost = false;
+}
+
+addEventListener("pagehide", destroyNet);
+</script>
+</body>
+</html>
